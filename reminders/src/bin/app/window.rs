@@ -646,9 +646,37 @@ impl Window {
         let now = jiff::Timestamp::now();
         // Within this one rebuild, today is one day for every row.
         let today = now.to_zoned(self.local.clone()).date();
-        for r in rows {
-            self.rows
-                .append(&self.reminder_row(r, &cache, selected == UPCOMING, now, today));
+        let Some(list) = list else {
+            // Upcoming: every list's reminders, soonest due first, flat.
+            for r in rows {
+                self.rows.append(&self.reminder_row(r, &cache, true, now, today));
+            }
+            return;
+        };
+        // One list, laid out as its file is (folder::render): the reminders
+        // in no section, then each of the list's sections under its heading,
+        // and each subtask indented under its parent, wherever the parent is.
+        // A subtask whose parent is not shown (completed and hidden) stands
+        // on its own.
+        let under = |r| shown_parent(r, &rows);
+        let section = |r: &Reminder| list.sections.section(r.uuid());
+        let headings = std::iter::once((None, "")).chain(list.sections.shown().map(|(id, name)| (Some(id), name)));
+        for (id, name) in headings {
+            let mut first = true;
+            for r in rows.iter().filter(|r| under(r).is_none() && section(r) == id) {
+                if std::mem::take(&mut first) && id.is_some() {
+                    self.rows.append(&section_heading(name));
+                }
+                self.rows.append(&self.reminder_row(r, &cache, false, now, today));
+                for child in rows.iter().filter(|c| under(c) == Some(r.id.as_str())) {
+                    let row = self.reminder_row(child, &cache, false, now, today);
+                    if let Some(content) = row.child() {
+                        content.set_margin_start(28);
+                    }
+                    row.add_css_class("subtask");
+                    self.rows.append(&row);
+                }
+            }
         }
     }
 
@@ -706,6 +734,27 @@ impl Window {
         row.add_prefix(&check);
         row.widget
     }
+}
+
+/// The id of `r`'s parent when that parent is among `rows`.
+fn shown_parent<'r>(r: &'r Reminder, rows: &[&Reminder]) -> Option<&'r str> {
+    r.parent_id.as_deref().filter(|p| rows.iter().any(|o| o.id == *p))
+}
+
+/// A section's name above its reminders: a row that can't be activated,
+/// selected or focused, and has no widget name, so it is no reminder.
+fn section_heading(name: &str) -> gtk::ListBoxRow {
+    let label = omui::label(name.trim(), "heading");
+    label.set_margin_top(14);
+    label.set_margin_bottom(4);
+    label.set_margin_start(4);
+    gtk::ListBoxRow::builder()
+        .child(&label)
+        .activatable(false)
+        .selectable(false)
+        .focusable(false)
+        .css_classes(["section-heading"])
+        .build()
 }
 
 /// The edit dialog's fields as typed.

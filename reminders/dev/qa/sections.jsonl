@@ -1,0 +1,17 @@
+# A list's sections as headings, and a subtask under its parent (the fake binary seeds both).
+{"do":"wait","role":"list-item","name":"Milk","visible":true,"timeout_ms":15000}
+
+# Groceries: Eggs in no section first, then Milk under "Fridge"; the empty "Later" has no heading.
+{"do":"click","role":"list-item","name":"Groceries, 2"}
+{"do":"wait","role":"list-item","name":"Eggs","visible":true}
+{"do":"wait","role":"label","name":"Fridge","visible":true}
+{"do":"wait","role":"label","name":"Later","visible":false}
+{"do":"shot","path":"sections.png"}
+
+# Reminders with completed shown: "Passport photo" indented under "Renew passport".
+{"do":"click","role":"list-item","name":"Reminders, 2"}
+{"do":"click","role":"toggle-button","name":"Show Completed"}
+{"do":"wait","role":"toggle-button","name":"Show Completed","checked":true}
+{"do":"wait","role":"list-item","name":"Passport photo","visible":true}
+{"do":"shot","path":"subtask.png"}
+{"do":"quit"}

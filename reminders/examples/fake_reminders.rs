@@ -628,5 +628,56 @@ fn main() -> std::io::Result<()> {
     eprintln!(
         "Run the app with: ICLOUD_SESSION_MOCK=1 ICLOUD_SESSION_MOCK_URL={base} cargo run -p icloud-reminders --bin icloud-reminders-app"
     );
-    serve_with(listener, Arc::new(State::seeded(now.as_millisecond(), offset_ms)))
+    let state = State::seeded(now.as_millisecond(), offset_ms);
+    state.add_sections_and_subtask(now.as_millisecond());
+    serve_with(listener, Arc::new(state))
+}
+
+impl State {
+    /// What the window's sections and subtasks show on (dev/qa/sections.jsonl),
+    /// for this binary alone: the tests' seed stays as it was. Groceries gets
+    /// a "Fridge" section holding Milk (Eggs is in none) and an empty "Later"
+    /// one; "Renew passport" a completed subtask, so no list's count of open
+    /// reminders changes.
+    fn add_sections_and_subtask(&self, now_ms: i64) {
+        let hex = |v: Value| v.to_string().bytes().map(|b| format!("{b:02x}")).collect::<String>();
+        let asset = |v: Value, sum: &str| {
+            json!({ "type": "ASSETID", "value": {
+                "fileChecksum": sum,
+                "downloadURL": format!("https://cvws.icloud-content.com/fake/asset/{}", hex(v)),
+            } })
+        };
+        let mut list = self.record("List/LIST-GROCERIES").unwrap();
+        list["fields"]["SectionIDsOrderingAsData"] = asset(
+            json!({ "orderedIdentifiers": ["SEC-FRIDGE", "SEC-LATER"], "minimumSupportedVersion": 20230430 }),
+            "order-1",
+        );
+        list["fields"]["MembershipsOfRemindersInSectionsAsData"] = asset(
+            json!({ "minimumSupportedVersion": 20230430, "memberships": [
+                { "memberID": "REM-MILK", "groupID": "SEC-FRIDGE", "modifiedOn": 810022299.5 },
+            ] }),
+            "members-1",
+        );
+        self.put(list);
+        for (id, name) in [("SEC-FRIDGE", "Fridge"), ("SEC-LATER", "Later")] {
+            self.put(json!({
+                "recordName": format!("ListSection/{id}"), "recordType": "ListSection", "recordChangeTag": "t1",
+                "fields": { "DisplayName": { "type": "STRING", "value": name } },
+            }));
+        }
+        let minute = 60_000;
+        let mut sub = reminder(
+            "REM-PHOTO",
+            "List/LIST-REMINDERS",
+            "Passport photo",
+            "",
+            None,
+            now_ms - 90 * minute,
+        );
+        sub["fields"]["ParentReminder"] =
+            json!({ "type": "REFERENCE", "value": { "recordName": "Reminder/REM-PASSPORT", "action": "NONE" } });
+        sub["fields"]["Completed"] = int(1);
+        sub["fields"]["CompletionDate"] = json!({ "type": "TIMESTAMP", "value": now_ms - 80 * minute });
+        self.put(sub);
+    }
 }

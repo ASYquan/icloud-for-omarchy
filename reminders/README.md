@@ -48,6 +48,9 @@ once; otherwise it starts at your next login.
   the box beside it (`tomorrow 9:00`, `2026-10-12`, `17:30`, `+2h`), then
   Enter. It goes to the list on screen (under Upcoming, choose a list
   first, unless you have only one: iCloud records no default list).
+- A list shows its sections as headings, the reminders in none first, as
+  the files do, and each subtask indented under its parent. Upcoming stays
+  one list, soonest due first.
 - Click a reminder to change its title, notes or due date, or delete it.
   A deleted reminder goes to **Recently Deleted** on your Apple devices.
 - The window syncs on opening, every minute while it is on screen, and on
@@ -384,7 +387,7 @@ protocol notes.
   writes until it has seen them reach Apple devices; this app has not
   checked that on a device either.
 
-Not done yet: the window shows subtasks flat and no tags; attachments and
+Not done yet: the window shows no tags; attachments and
 alarms are not read; a repeat is read as every N days, weeks, months or
 years and no more; sections are read as the reminders-bridge project
 measured them (two JSON assets on the list's record) and never written.
